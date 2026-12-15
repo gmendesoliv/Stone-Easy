@@ -1,0 +1,6 @@
+{
+  "name": "StoneEasy",
+  "description": "Sistema PWA para emissão de pedidos e romaneios de chapas de granito, quartzo, lâminas e mármore.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

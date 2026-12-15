@@ -1,0 +1,275 @@
+{
+  "entities": {
+    "Usuario": {
+      "title": "Usuario",
+      "description": "Usuário autenticado com perfil de acesso no sistema.",
+      "type": "object",
+      "properties": {
+        "perfil": { "type": "string", "enum": ["superadmin", "dono", "vendedor"] },
+        "empresaId": { "type": "string", "maxLength": 128 },
+        "ativo": { "type": "boolean" },
+        "nome": { "type": "string", "maxLength": 150 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "telefone": { "type": "string", "maxLength": 20 },
+        "comissaoPct": { "type": "number" },
+        "codigoConvite": { "type": "string", "maxLength": 40 },
+        "lgpdAceitoEm": { "type": "string", "maxLength": 40 },
+        "lgpdVersao": { "type": "string", "maxLength": 20 }
+      },
+      "required": ["perfil", "ativo", "nome", "email"]
+    },
+    "VinculoTelefone": {
+      "title": "VinculoTelefone",
+      "description": "Índice por hash SHA-256 do número de telefone para permitir login com telefone ou e-mail.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "atualizadoEm": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["uid", "email", "atualizadoEm"]
+    },
+    "Convite": {
+      "title": "Convite",
+      "description": "Convite pendente indexado pelo e-mail em minúsculas.",
+      "type": "object",
+      "properties": {
+        "empresaId": { "type": "string", "maxLength": 128 },
+        "perfil": { "type": "string", "enum": ["dono", "vendedor"] },
+        "criadoEm": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["empresaId", "perfil", "criadoEm"]
+    },
+    "CodigoConvite": {
+      "title": "CodigoConvite",
+      "description": "Código de convite compartilhável vinculado a uma empresa e perfil.",
+      "type": "object",
+      "properties": {
+        "codigo": { "type": "string", "maxLength": 40 },
+        "empresaId": { "type": "string", "maxLength": 128 },
+        "empresaNome": { "type": "string", "maxLength": 150 },
+        "perfil": { "type": "string", "enum": ["dono", "vendedor"] },
+        "ativo": { "type": "boolean" },
+        "usoUnico": { "type": "boolean" },
+        "usadoPorUid": { "type": "string", "maxLength": 128 },
+        "usadoPorEmail": { "type": "string", "maxLength": 200 },
+        "usadoEm": { "type": "string", "maxLength": 40 },
+        "criadoEm": { "type": "string", "maxLength": 40 },
+        "criadoPorUid": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["codigo", "empresaId", "perfil", "ativo", "usoUnico", "criadoEm", "criadoPorUid"]
+    },
+    "Empresa": {
+      "title": "Empresa",
+      "description": "Dados cadastrais e identidade visual da empresa emissora.",
+      "type": "object",
+      "properties": {
+        "nome": { "type": "string", "maxLength": 150 },
+        "razaoSocial": { "type": "string", "maxLength": 200 },
+        "cnpj": { "type": "string", "maxLength": 14 },
+        "endereco": { "type": "string", "maxLength": 250 },
+        "cidade": { "type": "string", "maxLength": 100 },
+        "uf": { "type": "string", "maxLength": 2 },
+        "cep": { "type": "string", "maxLength": 10 },
+        "fone": { "type": "string", "maxLength": 30 },
+        "ie": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 200 },
+        "logo": { "type": "string" },
+        "mostrarLogo": { "type": "boolean" },
+        "logoAlturaCm": { "type": "number" },
+        "pixChave": { "type": "string", "maxLength": 140 },
+        "pixNome": { "type": "string", "maxLength": 150 },
+        "catalogoUniversalVersao": { "type": "integer" },
+        "modeloRomaneio": { "type": "string", "enum": ["modelo_01", "modelo_02", "modelo_03"] },
+        "assinatura": { "type": "object", "description": "Plano, vencimento, período de teste e dados de cobrança da empresa." },
+        "criadoEm": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["nome", "razaoSocial", "cnpj", "criadoEm"]
+    },
+    "NumeracaoConfig": {
+      "title": "NumeracaoConfig",
+      "description": "Controle sequencial do último número de pedido emitido por empresa.",
+      "type": "object",
+      "properties": {
+        "ultimo": { "type": "integer" }
+      },
+      "required": ["ultimo"]
+    },
+    "Cliente": {
+      "title": "Cliente",
+      "description": "Cadastro de clientes compartilhado dentro da empresa.",
+      "type": "object",
+      "properties": {
+        "nome": { "type": "string", "maxLength": 200 },
+        "cnpj": { "type": "string", "maxLength": 18 },
+        "ie": { "type": "string", "maxLength": 30 },
+        "endereco": { "type": "string", "maxLength": 250 },
+        "cidade": { "type": "string", "maxLength": 100 },
+        "uf": { "type": "string", "maxLength": 2 },
+        "cep": { "type": "string", "maxLength": 10 },
+        "fone": { "type": "string", "maxLength": 30 },
+        "contato": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["nome"]
+    },
+    "Material": {
+      "title": "Material",
+      "description": "Catálogo de pedras da empresa com preço padrão e desconto em cm.",
+      "type": "object",
+      "properties": {
+        "tipo": { "type": "string", "enum": ["Granito", "Lâmina", "Quartzo", "Quartzito", "Glass", "Nano", "Mármore"] },
+        "nome": { "type": "string", "maxLength": 120 },
+        "precoM2": { "type": "number" },
+        "descPadraoCm": { "type": "integer", "enum": [0, 3, 4, 5] }
+      },
+      "required": ["tipo", "nome", "descPadraoCm"]
+    },
+    "LoteEstoque": {
+      "title": "LoteEstoque",
+      "description": "Entrada de chapas em estoque vinculada a bloco, material e medidas brutas.",
+      "type": "object",
+      "properties": {
+        "bloco": { "type": "string", "maxLength": 40 },
+        "nft": { "type": "string", "maxLength": 40 },
+        "material": { "type": "string", "maxLength": 120 },
+        "tipo": { "type": "string", "enum": ["Granito", "Lâmina", "Quartzo", "Quartzito", "Glass", "Nano", "Mármore"] },
+        "acabamento": { "type": "string", "maxLength": 40 },
+        "esp": { "type": "number" },
+        "largura": { "type": "number" },
+        "altura": { "type": "number" },
+        "descCm": { "type": "integer", "enum": [0, 3, 4, 5] },
+        "qtdInicial": { "type": "integer" },
+        "qtdDisponivel": { "type": "integer" },
+        "dataEntrada": { "type": "string", "maxLength": 10 },
+        "observacao": { "type": "string", "maxLength": 300 },
+        "criadoEm": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["bloco", "material", "tipo", "acabamento", "esp", "largura", "altura", "descCm", "qtdInicial", "qtdDisponivel", "dataEntrada", "criadoEm"]
+    },
+    "MidiaEstoque": {
+      "title": "MidiaEstoque",
+      "description": "Fotos e vídeos vinculados a blocos e chapas do controle de estoque.",
+      "type": "object",
+      "properties": {
+        "loteId": { "type": "string", "maxLength": 128 },
+        "bloco": { "type": "string", "maxLength": 40 },
+        "material": { "type": "string", "maxLength": 120 },
+        "tipo": { "type": "string", "enum": ["foto", "video"] },
+        "origem": { "type": "string", "enum": ["upload", "storage", "link"] },
+        "url": { "type": "string", "maxLength": 900000 },
+        "miniatura": { "type": "string", "maxLength": 150000 },
+        "titulo": { "type": "string", "maxLength": 160 },
+        "storagePath": { "type": "string", "maxLength": 300 },
+        "criadoEm": { "type": "string", "maxLength": 40 },
+        "criadoPorUid": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["loteId", "bloco", "material", "tipo", "origem", "url", "criadoEm", "criadoPorUid"]
+    },
+    "Pedido": {
+      "title": "Pedido",
+      "description": "Romaneio/pedido de chapas vinculado a um vendedor da empresa.",
+      "type": "object",
+      "properties": {
+        "numero": { "type": "integer" },
+        "vendedorUid": { "type": "string", "maxLength": 128 },
+        "vendedorNome": { "type": "string", "maxLength": 150 },
+        "emissao": { "type": "string", "maxLength": 10 },
+        "saida": { "type": "string", "maxLength": 10 },
+        "hora": { "type": "string", "maxLength": 5 },
+        "bloco": { "type": "string", "maxLength": 40 },
+        "nft": { "type": "string", "maxLength": 40 },
+        "cliente": { "type": "object" },
+        "itens": { "type": "array" },
+        "extras": { "type": "object" },
+        "financeiro": { "type": "array" },
+        "pixChave": { "type": "string", "maxLength": 140 },
+        "pixNome": { "type": "string", "maxLength": 150 },
+        "motorista": { "type": "string", "maxLength": 120 },
+        "placa": { "type": "string", "maxLength": 20 },
+        "obs": { "type": "string", "maxLength": 2000 },
+        "totais": { "type": "object" },
+        "comissaoPct": { "type": "number" },
+        "comissaoCent": { "type": "integer" },
+        "modeloRomaneio": { "type": "string", "enum": ["modelo_01", "modelo_02", "modelo_03"] },
+        "status": { "type": "string", "enum": ["emitido", "cancelado"] },
+        "criadoEm": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["vendedorUid", "vendedorNome", "emissao", "cliente", "itens", "extras", "totais", "status", "criadoEm"]
+    },
+    "Carregamento": {
+      "title": "Carregamento",
+      "description": "Registro de carregamento de chapas no caminhão com foto do material, foto da placa e compartilhamento com WhatsApp.",
+      "type": "object",
+      "properties": {
+        "data": { "type": "string", "maxLength": 10 },
+        "hora": { "type": "string", "maxLength": 5 },
+        "clienteNome": { "type": "string", "maxLength": 200 },
+        "clienteId": { "type": "string", "maxLength": 128 },
+        "material": { "type": "string", "maxLength": 120 },
+        "qtdChapas": { "type": "integer" },
+        "bloco": { "type": "string", "maxLength": 40 },
+        "nft": { "type": "string", "maxLength": 40 },
+        "motorista": { "type": "string", "maxLength": 120 },
+        "placa": { "type": "string", "maxLength": 20 },
+        "observacao": { "type": "string", "maxLength": 500 },
+        "fotoMaterial": { "type": "string", "maxLength": 250000 },
+        "fotoPlaca": { "type": "string", "maxLength": 250000 },
+        "criadoPorUid": { "type": "string", "maxLength": 128 },
+        "criadoPorNome": { "type": "string", "maxLength": 150 },
+        "criadoEm": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["data", "hora", "clienteNome", "material", "qtdChapas", "criadoPorUid", "criadoPorNome", "criadoEm"]
+    }
+  },
+  "firestore": {
+    "/usuarios/{uid}": {
+      "schema": { "$ref": "#/entities/Usuario" },
+      "description": "Perfis e permissões dos usuários por UID."
+    },
+    "/vinculosTelefone/{telHash}": {
+      "schema": { "$ref": "#/entities/VinculoTelefone" },
+      "description": "Vínculo entre hash do celular e e-mail de acesso do usuário."
+    },
+    "/convites/{email}": {
+      "schema": { "$ref": "#/entities/Convite" },
+      "description": "Convites de acesso indexados por e-mail em minúsculas."
+    },
+    "/codigosConvite/{codigo}": {
+      "schema": { "$ref": "#/entities/CodigoConvite" },
+      "description": "Códigos de convite por empresa e perfil (dono ou vendedor)."
+    },
+    "/empresas/{eid}": {
+      "schema": { "$ref": "#/entities/Empresa" },
+      "description": "Empresas cadastradas pelo superadmin."
+    },
+    "/empresas/{eid}/config/numeracao": {
+      "schema": { "$ref": "#/entities/NumeracaoConfig" },
+      "description": "Contador sequencial do último pedido por empresa."
+    },
+    "/empresas/{eid}/clientes/{id}": {
+      "schema": { "$ref": "#/entities/Cliente" },
+      "description": "Clientes compartilhados da empresa."
+    },
+    "/empresas/{eid}/materiais/{id}": {
+      "schema": { "$ref": "#/entities/Material" },
+      "description": "Materiais e preços padrão por empresa."
+    },
+    "/empresas/{eid}/estoque/{id}": {
+      "schema": { "$ref": "#/entities/LoteEstoque" },
+      "description": "Blocos e lotes de chapas em estoque da empresa."
+    },
+    "/empresas/{eid}/estoqueMidias/{id}": {
+      "schema": { "$ref": "#/entities/MidiaEstoque" },
+      "description": "Galeria de fotos e vídeos dos blocos em estoque."
+    },
+    "/empresas/{eid}/pedidos/{id}": {
+      "schema": { "$ref": "#/entities/Pedido" },
+      "description": "Pedidos e romaneios emitidos por vendedores da empresa."
+    },
+    "/empresas/{eid}/carregamentos/{id}": {
+      "schema": { "$ref": "#/entities/Carregamento" },
+      "description": "Registros de carregamento do pátio com foto do material e da placa."
+    }
+  }
+}

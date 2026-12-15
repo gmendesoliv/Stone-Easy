@@ -1,0 +1,345 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function me() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+    }
+    function logado() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
+        && me().get('ativo', false) == true
+        && (
+          request.auth.token.email_verified == true
+          || (
+            'codigoConvite' in me()
+            && me().codigoConvite is string
+            && me().codigoConvite.size() > 0
+          )
+        );
+    }
+    function superadmin() {
+      return logado() && me().perfil == 'superadmin';
+    }
+    function membro(eid) {
+      return logado() && me().get('empresaId', '') == eid;
+    }
+    function dono(eid) {
+      return membro(eid) && me().perfil == 'dono';
+    }
+    function numeracaoDe(eid) {
+      return exists(/databases/$(database)/documents/empresas/$(eid)/config/numeracao)
+        ? get(/databases/$(database)/documents/empresas/$(eid)/config/numeracao).data.ultimo
+        : 0;
+    }
+    function pctOk(d) {
+      return !('comissaoPct' in d) || (d.comissaoPct is number && d.comissaoPct >= 0 && d.comissaoPct <= 100);
+    }
+
+    function codigoData(codigo) {
+      return get(/databases/$(database)/documents/codigosConvite/$(codigo)).data;
+    }
+
+    function isValidSha256(id) {
+      return id is string && id.size() == 64 && id.matches('^[a-f0-9]{64}$');
+    }
+
+    match /usuarios/{uid} {
+      allow read: if request.auth != null && (
+        request.auth.uid == uid
+        || superadmin()
+        || (logado() && dono(resource.data.empresaId)));
+      allow create: if request.auth != null
+        && request.resource.data.ativo == true
+        && (!('telefone' in request.resource.data) || (request.resource.data.telefone is string && request.resource.data.telefone.size() <= 20))
+        && (
+          (
+            request.auth.token.email_verified == true
+            && exists(/databases/$(database)/documents/convites/$(request.auth.token.email))
+            && get(/databases/$(database)/documents/convites/$(request.auth.token.email)).data.empresaId == request.resource.data.empresaId
+            && get(/databases/$(database)/documents/convites/$(request.auth.token.email)).data.perfil == request.resource.data.perfil
+          )
+          || (
+            'codigoConvite' in request.resource.data
+            && request.resource.data.codigoConvite is string
+            && exists(/databases/$(database)/documents/codigosConvite/$(request.resource.data.codigoConvite))
+            && codigoData(request.resource.data.codigoConvite).ativo == true
+            && codigoData(request.resource.data.codigoConvite).empresaId == request.resource.data.empresaId
+            && codigoData(request.resource.data.codigoConvite).perfil == request.resource.data.perfil
+            && (
+              codigoData(request.resource.data.codigoConvite).get('usoUnico', true) == false
+              || getAfter(/databases/$(database)/documents/codigosConvite/$(request.resource.data.codigoConvite)).data.ativo == false
+            )
+          )
+        );
+      allow update: if (
+          !('telefone' in request.resource.data)
+          || (request.resource.data.telefone is string && request.resource.data.telefone.size() <= 20)
+        )
+        && (
+          superadmin()
+          || (logado() && request.auth.uid == uid
+              && request.resource.data.empresaId == resource.data.empresaId
+              && request.resource.data.perfil == resource.data.perfil
+              && request.resource.data.ativo == resource.data.ativo
+              && request.resource.data.get('codigoConvite', '') == resource.data.get('codigoConvite', ''))
+          || (logado() && dono(resource.data.empresaId)
+              && request.resource.data.empresaId == resource.data.empresaId
+              && request.resource.data.perfil == resource.data.perfil
+              && request.resource.data.get('codigoConvite', '') == resource.data.get('codigoConvite', ''))
+        );
+      allow delete: if false;
+    }
+
+    match /vinculosTelefone/{telHash} {
+      allow get: if isValidSha256(telHash);
+      allow list: if false;
+      allow create: if request.auth != null
+        && isValidSha256(telHash)
+        && request.resource.data.keys().hasAll(['uid', 'email', 'atualizadoEm'])
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'atualizadoEm'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email is string
+        && request.resource.data.email.size() >= 3
+        && request.resource.data.email.size() <= 200
+        && request.resource.data.atualizadoEm is string
+        && request.resource.data.atualizadoEm.size() <= 40;
+      allow update: if request.auth != null
+        && isValidSha256(telHash)
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasAll(['uid', 'email', 'atualizadoEm'])
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'atualizadoEm'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email is string
+        && request.resource.data.email.size() >= 3
+        && request.resource.data.email.size() <= 200
+        && request.resource.data.atualizadoEm is string
+        && request.resource.data.atualizadoEm.size() <= 40;
+      allow delete: if request.auth != null
+        && (resource.data.uid == request.auth.uid || superadmin());
+    }
+
+    match /convites/{email} {
+      allow read: if request.auth != null && (
+        request.auth.token.email == email
+        || superadmin()
+        || (logado() && dono(resource.data.empresaId)));
+      allow create: if (superadmin() && (request.resource.data.perfil == 'dono' || request.resource.data.perfil == 'vendedor'))
+        || (logado() && dono(request.resource.data.empresaId)
+            && request.resource.data.perfil == 'vendedor');
+      allow update: if false;
+      allow delete: if request.auth != null && (
+        request.auth.token.email == email
+        || superadmin()
+        || (logado() && dono(resource.data.empresaId)));
+    }
+
+    match /codigosConvite/{codigo} {
+      allow get: if request.auth != null;
+      allow list: if superadmin()
+        || (logado() && dono(resource.data.empresaId));
+      allow create: if (
+          superadmin()
+          && (request.resource.data.perfil == 'dono' || request.resource.data.perfil == 'vendedor')
+        )
+        || (
+          logado()
+          && dono(request.resource.data.empresaId)
+          && request.resource.data.perfil == 'vendedor'
+        );
+      allow update: if superadmin()
+        || (
+          logado()
+          && dono(resource.data.empresaId)
+          && request.resource.data.empresaId == resource.data.empresaId
+          && request.resource.data.perfil == resource.data.perfil
+        )
+        || (
+          request.auth != null
+          && resource.data.ativo == true
+          && resource.data.get('usoUnico', true) == true
+          && request.resource.data.empresaId == resource.data.empresaId
+          && request.resource.data.perfil == resource.data.perfil
+          && request.resource.data.ativo == false
+          && request.resource.data.usadoPorUid == request.auth.uid
+        );
+      allow delete: if superadmin()
+        || (logado() && dono(resource.data.empresaId));
+    }
+
+    match /empresas/{eid} {
+      allow read: if superadmin() || membro(eid);
+      allow create: if superadmin();
+      allow update: if superadmin()
+        || (
+          dono(eid)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['assinatura', 'criadoEm'])
+        );
+      allow delete: if false;
+
+      match /config/numeracao {
+        allow read: if superadmin() || membro(eid);
+        allow create: if superadmin() || dono(eid);
+        allow update: if superadmin()
+          || (dono(eid) && request.resource.data.ultimo >= resource.data.ultimo)
+          || (membro(eid) && request.resource.data.ultimo == resource.data.ultimo + 1);
+        allow delete: if false;
+      }
+
+      match /clientes/{id} {
+        allow read, create, update: if membro(eid);
+        allow delete: if dono(eid);
+      }
+
+      match /materiais/{id} {
+        allow read: if membro(eid);
+        allow write: if dono(eid) || superadmin();
+      }
+
+      match /estoque/{id} {
+        allow read: if membro(eid);
+        allow create: if dono(eid)
+          && id.matches('^[a-zA-Z0-9_-]{1,128}$')
+          && request.resource.data.keys().hasAll([
+            'bloco', 'material', 'tipo', 'acabamento', 'esp', 'largura', 'altura',
+            'descCm', 'qtdInicial', 'qtdDisponivel', 'dataEntrada', 'criadoEm'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'bloco', 'nft', 'material', 'tipo', 'acabamento', 'esp', 'largura', 'altura',
+            'descCm', 'qtdInicial', 'qtdDisponivel', 'dataEntrada', 'observacao', 'criadoEm'
+          ])
+          && request.resource.data.bloco is string
+          && request.resource.data.bloco.size() >= 1
+          && request.resource.data.bloco.size() <= 40
+          && (!('nft' in request.resource.data) || (request.resource.data.nft is string && request.resource.data.nft.size() <= 40))
+          && request.resource.data.material is string
+          && request.resource.data.material.size() >= 1
+          && request.resource.data.material.size() <= 120
+          && request.resource.data.esp is number && request.resource.data.esp > 0
+          && request.resource.data.largura is number && request.resource.data.largura > 0
+          && request.resource.data.altura is number && request.resource.data.altura > 0
+          && request.resource.data.qtdInicial is number && request.resource.data.qtdInicial >= 0
+          && request.resource.data.qtdDisponivel is number && request.resource.data.qtdDisponivel >= 0;
+        allow update: if (
+            dono(eid)
+            && request.resource.data.bloco is string
+            && request.resource.data.bloco.size() >= 1
+            && request.resource.data.bloco.size() <= 40
+            && (!('nft' in request.resource.data) || (request.resource.data.nft is string && request.resource.data.nft.size() <= 40))
+            && request.resource.data.material is string
+            && request.resource.data.material.size() >= 1
+            && request.resource.data.material.size() <= 120
+            && request.resource.data.esp is number && request.resource.data.esp > 0
+            && request.resource.data.largura is number && request.resource.data.largura > 0
+            && request.resource.data.altura is number && request.resource.data.altura > 0
+            && request.resource.data.qtdInicial is number && request.resource.data.qtdInicial >= 0
+            && request.resource.data.qtdDisponivel is number && request.resource.data.qtdDisponivel >= 0
+          )
+          || (
+            membro(eid)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['qtdDisponivel'])
+            && request.resource.data.qtdDisponivel is number
+            && request.resource.data.qtdDisponivel >= 0
+          );
+        allow delete: if dono(eid);
+      }
+
+      match /estoqueMidias/{id} {
+        allow read: if membro(eid);
+        allow create: if membro(eid)
+          && id.matches('^[a-zA-Z0-9_-]{1,128}$')
+          && request.resource.data.keys().hasAll([
+            'loteId', 'bloco', 'material', 'tipo', 'origem', 'url', 'criadoEm', 'criadoPorUid'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'loteId', 'bloco', 'material', 'tipo', 'origem', 'url', 'miniatura',
+            'titulo', 'storagePath', 'criadoEm', 'criadoPorUid'
+          ])
+          && request.resource.data.criadoPorUid == request.auth.uid
+          && request.resource.data.loteId is string
+          && request.resource.data.loteId.size() >= 1
+          && request.resource.data.loteId.size() <= 128
+          && exists(/databases/$(database)/documents/empresas/$(eid)/estoque/$(request.resource.data.loteId))
+          && request.resource.data.bloco is string
+          && request.resource.data.bloco.size() >= 1
+          && request.resource.data.bloco.size() <= 40
+          && request.resource.data.material is string
+          && request.resource.data.material.size() >= 1
+          && request.resource.data.material.size() <= 120
+          && request.resource.data.tipo in ['foto', 'video']
+          && request.resource.data.origem in ['upload', 'storage', 'link']
+          && request.resource.data.url is string
+          && request.resource.data.url.size() >= 1
+          && request.resource.data.url.size() <= 900000
+          && (!('miniatura' in request.resource.data) || (request.resource.data.miniatura is string && request.resource.data.miniatura.size() <= 150000))
+          && (!('titulo' in request.resource.data) || (request.resource.data.titulo is string && request.resource.data.titulo.size() <= 160))
+          && (!('storagePath' in request.resource.data) || (request.resource.data.storagePath is string && request.resource.data.storagePath.size() <= 300))
+          && request.resource.data.criadoEm is string
+          && request.resource.data.criadoEm.size() <= 40;
+        allow update: if (dono(eid) || (membro(eid) && resource.data.criadoPorUid == request.auth.uid))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['titulo'])
+          && (!('titulo' in request.resource.data) || (request.resource.data.titulo is string && request.resource.data.titulo.size() <= 160));
+        allow delete: if dono(eid)
+          || (membro(eid) && resource.data.criadoPorUid == request.auth.uid);
+      }
+
+      match /pedidos/{id} {
+        allow read: if dono(eid)
+          || (membro(eid) && resource.data.vendedorUid == request.auth.uid);
+        allow create: if membro(eid)
+          && request.resource.data.vendedorUid == request.auth.uid
+          && request.resource.data.numero == null
+          && pctOk(request.resource.data);
+        allow update: if (
+            dono(eid)
+            || (membro(eid)
+                && resource.data.vendedorUid == request.auth.uid
+                && resource.data.status != 'cancelado'
+                && request.resource.data.status == resource.data.status)
+          )
+          && request.resource.data.vendedorUid == resource.data.vendedorUid
+          && pctOk(request.resource.data)
+          && (resource.data.numero == null
+              ? (request.resource.data.numero == null
+                 || request.resource.data.numero == numeracaoDe(eid) + 1
+                 || dono(eid))
+              : request.resource.data.numero == resource.data.numero);
+        allow delete: if dono(eid);
+      }
+
+      match /carregamentos/{id} {
+        allow read: if membro(eid);
+        allow create: if membro(eid)
+          && id.matches('^[a-zA-Z0-9_-]{1,128}$')
+          && request.resource.data.keys().hasAll([
+            'data', 'hora', 'clienteNome', 'material', 'qtdChapas',
+            'criadoPorUid', 'criadoPorNome', 'criadoEm'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'data', 'hora', 'clienteNome', 'clienteId', 'material', 'qtdChapas',
+            'bloco', 'nft', 'motorista', 'placa', 'observacao',
+            'fotoMaterial', 'fotoPlaca', 'criadoPorUid', 'criadoPorNome', 'criadoEm'
+          ])
+          && request.resource.data.criadoPorUid == request.auth.uid
+          && request.resource.data.data is string && request.resource.data.data.size() <= 10
+          && request.resource.data.hora is string && request.resource.data.hora.size() <= 5
+          && request.resource.data.clienteNome is string && request.resource.data.clienteNome.size() >= 1 && request.resource.data.clienteNome.size() <= 200
+          && (!('clienteId' in request.resource.data) || (request.resource.data.clienteId is string && request.resource.data.clienteId.size() <= 128))
+          && request.resource.data.material is string && request.resource.data.material.size() >= 1 && request.resource.data.material.size() <= 120
+          && request.resource.data.qtdChapas is number && request.resource.data.qtdChapas >= 1
+          && (!('bloco' in request.resource.data) || (request.resource.data.bloco is string && request.resource.data.bloco.size() <= 40))
+          && (!('nft' in request.resource.data) || (request.resource.data.nft is string && request.resource.data.nft.size() <= 40))
+          && (!('motorista' in request.resource.data) || (request.resource.data.motorista is string && request.resource.data.motorista.size() <= 120))
+          && (!('placa' in request.resource.data) || (request.resource.data.placa is string && request.resource.data.placa.size() <= 20))
+          && (!('observacao' in request.resource.data) || (request.resource.data.observacao is string && request.resource.data.observacao.size() <= 500))
+          && (!('fotoMaterial' in request.resource.data) || (request.resource.data.fotoMaterial is string && request.resource.data.fotoMaterial.size() <= 250000))
+          && (!('fotoPlaca' in request.resource.data) || (request.resource.data.fotoPlaca is string && request.resource.data.fotoPlaca.size() <= 250000))
+          && request.resource.data.criadoPorNome is string && request.resource.data.criadoPorNome.size() <= 150
+          && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40;
+        allow update: if false;
+        allow delete: if dono(eid)
+          || (membro(eid) && resource.data.criadoPorUid == request.auth.uid);
+      }
+    }
+  }
+}
